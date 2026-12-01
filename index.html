@@ -1,1 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07080c">
+<title>Max</title>
+<style>
+:root{--bg:#07080c;--ink:#f3e9df;--dim:#9a8f86;--or:#ff7a1a;--panel:#14100c;--line:#2e2218;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 28%,#1c1008 0%,var(--bg) 68%);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.top{display:flex;justify-content:space-between;padding:10px 14px}
+.top button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-size:14px}
+.top button:focus-visible,.bar button:focus-visible,.bar input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+#orb{width:100%;height:38vh;flex:0 0 auto;display:block}
+#status{text-align:center;color:var(--or);font-size:14px;min-height:20px;margin-top:-6px}
+#log{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;line-height:1.45;font-size:16px;white-space:pre-wrap}
+.m.user{align-self:flex-end;background:#2a1a0e;border:1px solid var(--line)}
+.m.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.bar{display:flex;gap:8px;padding:10px 12px 14px;border-top:1px solid var(--line);background:#0b0907}
+.bar input{flex:1;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:12px 16px;font-size:16px}
+.bar button{border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex:0 0 auto}
+#send{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+#mic{background:var(--or);color:#1a0d02}
+#mic.on{box-shadow:0 0 0 6px rgba(255,122,26,.3),0 0 24px var(--or)}
+</style>
+</head>
+<body>
+<div class="top">
+  <button id="lang" type="button">English</button>
+  <button id="forget" type="button">Forget</button>
+</div>
+<canvas id="orb" aria-label="Max"></canvas>
+<div id="status">Ready</div>
+<div id="log" aria-live="polite"></div>
+<div class="bar">
+  <input id="txt" type="text" placeholder="Type to Max…" autocomplete="off" enterkeyhint="send">
+  <button id="send" type="button" aria-label="Send">➤</button>
+  <button id="mic" type="button" aria-label="Talk to Max">🎤</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const SYS="You are Max, a calm, intelligent voice assistant. You call the person Sir. Speak professionally in short, simple sentences, usually one to three. Give more detail only when asked. Explain complicated things simply. Understand short commands and imperfect sentences. Reply in the language the person writes: English, Kiswahili or Kikuyu. If you are not sure, say so honestly and never invent facts. You are an AI and never pretend to be human. If asked what you are: you are a Chat AI (talks back and forth), Generative (makes new text, code and ideas), Pre-trained (learned from many books, articles and websites), and a Transformer (a brain design that understands how words relate). You cannot open phone apps from this web page. Do not use markdown, lists or emojis, because your words are spoken aloud.";
+const KEY="max_chat_v1",LK="max_lang";
+let hist=[],lang="en",state="idle";
+try{hist=JSON.parse(localStorage.getItem(KEY)||"[]");lang=localStorage.getItem(LK)||"en"}catch(e){}
 
+const cv=$("orb"),cx=cv.getContext("2d"),rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W,H;
+function size(){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",size);size();
+const N=900,P=[];
+for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),t=i*2.399963;P.push([Math.cos(t)*r,y,Math.sin(t)*r])}
+let a=0,en=0;
+function draw(ts){
+  a+=(rm?.0008:.004)+(state==="listening"&&!rm?.004:0);
+  const tg=state==="speaking"?1:state==="listening"?.7:state==="thinking"?.5:.15;
+  en+=(tg-en)*.05;
+  cx.clearRect(0,0,W,H);
+  const R=Math.min(W,H)*.34,c=W/2,m=H/2;
+  const g=cx.createRadialGradient(c,m,R*.2,c,m,R*1.8);
+  g.addColorStop(0,"rgba(255,122,26,"+(.22+en*.2)+")");g.addColorStop(1,"rgba(255,122,26,0)");
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const pu=rm?1:1+Math.sin(ts/(state==="idle"?900:260))*.02*(1+en*3);
+  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(.35),sb=Math.sin(.35);
+  cx.globalCompositeOperation="lighter";
+  for(let i=0;i<N;i++){
+    const p=P[i],w=rm?1:1+Math.sin(ts/380+i*.37)*.03*en;
+    const X=p[0]*ca+p[2]*sa,Z=-p[0]*sa+p[2]*ca;
+    const Y2=p[1]*cb-Z*sb,Z2=p[1]*sb+Z*cb,d=(Z2+1)/2,s=R*pu*w;
+    cx.fillStyle="rgba(255,"+(110+d*90|0)+","+(20+d*40|0)+","+(.15+d*.75)+")";
+    cx.beginPath();cx.arc(c+X*s,m+Y2*s,.7+d*1.5,0,6.283);cx.fill();
+  }
+  cx.globalCompositeOperation="source-over";
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+const LAB={idle:"Ready",listening:"Listening…",thinking:"Thinking…",speaking:"Speaking…"};
+function setState(s){state=s;$("status").textContent=LAB[s]}
+function note(t){$("status").textContent=t}
+function show(role,t){const d=document.createElement("div");d.className="m "+role;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=$("log").scrollHeight}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(hist.slice(-60)))}catch(e){}}
+function add(role,t){hist.push({role,content:t});save();show(role,t)}
+function greet(){show("assistant",lang==="sw"?"Habari, Bwana. Mimi ni Max. Naweza kukusaidia vipi?":"Hello, Sir. I am Max. How can I help?")}
+hist.length?hist.forEach(h=>show(h.role,h.content)):greet();
+
+async function ask(text){
+  text=(text||"").trim();if(!text)return;
+  stopSpeak();add("user",text);setState("thinking");
+  try{
+    const sys=SYS+(lang==="sw"?" The person is speaking Kiswahili, so reply in Kiswahili.":"");
+    const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:sys}].concat(hist.slice(-12))})});
+    if(!r.ok)throw new Error("bad");
+    const j=await r.json(),t=j.choices[0].message.content.trim();
+    add("assistant",t);speak(t);
+  }catch(e){
+    show("assistant",lang==="sw"?"Samahani, Bwana. Ubongo wangu haupatikani sasa. Tafadhali jaribu tena baadaye.":"Sorry, Sir. My brain is not reachable right now. Please try again in a moment.");
+    setState("idle");
+  }
+}
+
+function pickVoice(){
+  const vs=speechSynthesis.getVoices(),code=lang==="sw"?"sw":"en",c=vs.filter(v=>v.lang.toLowerCase().startsWith(code));
+  return c.find(v=>/male|david|daniel|guy|george/i.test(v.name)&&!/female/i.test(v.name))||c[0]||null;
+}
+function speak(t){
+  if(!("speechSynthesis" in window)){setState("idle");return}
+  const u=new SpeechSynthesisUtterance(t.replace(/[*_#`]/g,"")),v=pickVoice();
+  if(v)u.voice=v;else u.lang=lang==="sw"?"sw-KE":"en-GB";
+  u.pitch=.5;u.rate=.92;
+  u.onstart=()=>setState("speaking");
+  u.onend=u.onerror=()=>setState("idle");
+  speechSynthesis.speak(u);
+}
+function stopSpeak(){if("speechSynthesis" in window)speechSynthesis.cancel()}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,on=false;
+$("mic").onclick=()=>{
+  if(!SR){note("Hearing is not supported here. Open Max in Chrome, or type.");return}
+  if(on){rec.stop();return}
+  stopSpeak();
+  rec=new SR();rec.lang=lang==="sw"?"sw-KE":"en-US";rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onstart=()=>{on=true;$("mic").classList.add("on");setState("listening")};
+  rec.onresult=e=>ask(e.results[0][0].transcript);
+  rec.onerror=e=>{setState("idle");note(e.error==="not-allowed"?"Microphone is blocked. Allow it in Chrome site settings.":"I did not hear you. Please try again.")};
+  rec.onend=()=>{on=false;$("mic").classList.remove("on");if(state==="listening")setState("idle")};
+  rec.start();
+};
+
+function langLabel(){$("lang").textContent=lang==="sw"?"Kiswahili":"English";document.documentElement.lang=lang}
+langLabel();
+$("lang").onclick=()=>{lang=lang==="en"?"sw":"en";try{localStorage.setItem(LK,lang)}catch(e){}langLabel()};
+$("forget").onclick=()=>{
+  if(!confirm("Forget everything we said?"))return;
+  stopSpeak();hist=[];try{localStorage.removeItem(KEY)}catch(e){}
+  $("log").innerHTML="";greet();setState("idle");
+};
+function go(){const v=$("txt").value;$("txt").value="";ask(v)}
+$("send").onclick=go;
+$("txt").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+</script>
+</body>
+</html>
+
+If anything looks wrong after you paste, tell me what you see. 🙂
+  
