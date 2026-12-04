@@ -102,20 +102,38 @@ async function ask(text){
   }
 }
 
+let audio=null;
 function pickVoice(){
   const vs=speechSynthesis.getVoices(),code=lang==="sw"?"sw":"en",c=vs.filter(v=>v.lang.toLowerCase().startsWith(code));
   return c.find(v=>/male|david|daniel|guy|george/i.test(v.name)&&!/female/i.test(v.name))||c[0]||null;
 }
-function speak(t){
+function phoneSpeak(t){
   if(!("speechSynthesis" in window)){setState("idle");return}
-  const u=new SpeechSynthesisUtterance(t.replace(/[*_#`]/g,"")),v=pickVoice();
+  const u=new SpeechSynthesisUtterance(t),v=pickVoice();
   if(v)u.voice=v;else u.lang=lang==="sw"?"sw-KE":"en-GB";
   u.pitch=.5;u.rate=.92;
   u.onstart=()=>setState("speaking");
   u.onend=u.onerror=()=>setState("idle");
   speechSynthesis.speak(u);
 }
-function stopSpeak(){if("speechSynthesis" in window)speechSynthesis.cancel()}
+async function speak(t){
+  const clean=t.replace(/[*_#`]/g,"");
+  setState("speaking");
+  try{
+    const r=await fetch("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean})});
+    if(!r.ok)throw new Error("bad");
+    const b=await r.blob();
+    audio=new Audio(URL.createObjectURL(b));
+    audio.onended=audio.onerror=()=>setState("idle");
+    await audio.play();
+  }catch(e){
+    phoneSpeak(clean);
+  }
+}
+function stopSpeak(){
+  if(audio){audio.pause();audio=null}
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+}
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,on=false;
@@ -145,6 +163,3 @@ $("txt").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
 </script>
 </body>
 </html>
-
-If anything looks wrong after you paste, tell me what you see. 🙂
-  
